@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/LangGraph-agent-purple" alt="LangGraph">
   <img src="https://img.shields.io/badge/Docker-containerized-2496ED?logo=docker&logoColor=white" alt="Docker">
   <img src="https://img.shields.io/badge/K8s-ready-326CE5?logo=kubernetes&logoColor=white" alt="Kubernetes">
-  <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License">
+  <img src="https://img.shields.io/badge/license-GPL--3.0-blue" alt="GPL-3.0 License">
 </p>
 
 ---
@@ -957,4 +957,6 @@ STIX 2.1 Cyber Observable Objects (ipv4-addr, domain-name, file, software, etc.)
 
 ## License
 
-This repository is licensed under the [MIT License](LICENSE).
+Copyright (C) 2026 National Technical University of Athens (NTUA).
+
+This repository is licensed under the [GNU General Public License v3.0](LICENSE).
