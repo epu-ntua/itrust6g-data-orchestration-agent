@@ -181,7 +181,7 @@ Client → POST /mq/publish OR message arrives on gnn_doa queue
 ```
 External CTI provider → POST /process_proactive (STIX bundle)
 → Sanitize + stamp DOA metadata
-→ project_bundle_for_rm (Pass 7 chain completion) → publish to doa_rm
+→ project_bundle_for_rm → publish to doa_rm
 ```
 
 The RabbitMQ consumer accepts both STIX bundle payloads and raw JSON alert payloads, and honors caller-supplied `task_id` fields for traceability.
@@ -355,15 +355,15 @@ Relationships are generated deterministically from real data — no LLM involvem
 |------|----------------|---------------|
 | `targets` | attack-pattern → vulnerability, threat-actor → vulnerability | SIEM-evidence-backed attack patterns linked to VAT-sourced vulnerabilities co-present on the same asset |
 | `uses` | threat-actor → attack-pattern, malware → attack-pattern | Correlation of observed threat actor/malware activity with detected techniques |
-| `mitigates` | course-of-action → attack-pattern / vulnerability | Sourced from OpenCTI vulnerability mitigations; also synthesised via chain completion (Pass 7) |
+| `mitigates` | course-of-action → attack-pattern / vulnerability | Sourced from OpenCTI vulnerability mitigations; also synthesised in the RM projection |
 | `indicates` | indicator → attack-pattern | Sigma-rule indicators linked to the correlated MITRE technique |
-| `based-on` | indicator → observed-data | Synthesised via chain completion (Pass 7) when a SIEM-corroborated observed-data object exists |
+| `based-on` | indicator → observed-data | Synthesised in the RM projection when a SIEM-corroborated observed-data object exists |
 | `related-to` | threat-actor → ipv4-addr | SCO linkage to prevent orphan pruning |
 
 **Relationship budget:**
 - Total cap: `MAX_RELATIONSHIPS = 150`
 - Slots filled by priority: `uses` > `targets` > `mitigates` > `exploits` / `consists-of` > `attributed-to` > `indicates` > `delivers` > `hosts` > `related-to`
-- `based-on` relationships are synthesised exclusively by Pass 7 chain completion and added as structural links outside the main budget
+- `based-on` relationships are synthesised only in the RM projection and added as structural links outside the main budget
 
 ### Strict-Evidence-Only Mode
 
@@ -433,7 +433,7 @@ Coverage is **not** universal. Tagging applies to the SDO types in `PROVENANCE_A
 | `OpenCTI evidence` | Malware, intrusion-sets, threat-actor context | Object retrieved directly from the OpenCTI knowledge base |
 | `OpenCTI Vulnerability Mitigation` | Course-of-action objects | Remediation action sourced from OpenCTI's CVE mitigation data |
 | `CVE-linked` | Malware families | Malware associated with a CVE in OpenCTI |
-| `DOA RM projection (chain completion)` | Synthesised SROs only | Structural edge derived from real bundle evidence by Pass 7 |
+| `DOA RM projection (chain completion)` | Synthesised SROs only | Structural edge derived from real bundle evidence in the RM projection |
 | `mitre-attack` | Attack patterns | MITRE ATT&CK technique reference |
 
 **Data authenticity guarantees:**
@@ -442,7 +442,7 @@ Coverage is **not** universal. Tagging applies to the SDO types in `PROVENANCE_A
 - All attack patterns map to real MITRE ATT&CK technique IDs with kill chain phases
 - Threat actors and malware families are sourced exclusively from OpenCTI/GNN (no synthetic generation)
 - Relationships are generated deterministically by code (not LLM-generated)
-- Pass 7 synthesised SROs link only real pre-existing objects and are tagged with their provenance
+- SROs synthesised in the RM projection link only real pre-existing objects and are tagged with their provenance
 - No synthetic data, no placeholder values, no LLM-hallucinated content
 
 ---
@@ -459,7 +459,7 @@ Coverage is **not** universal. Tagging applies to the SDO types in `PROVENANCE_A
 | `/process` | POST | Yes | Submit an alert for full 21-stage workflow processing. Returns `task_id` immediately; processing runs in the background |
 | `/task_status/{task_id}` | GET | Yes | Poll workflow progress — returns `{status, percent, message, updated_at}` |
 | `/alert_results/{task_id}` | GET | Yes | Retrieve complete workflow results: STIX bundle, decision points, all enrichment data, vulnerability records |
-| `/process_proactive` | POST | Yes | UC3-SC4 router-only path: accepts an externally-enriched STIX bundle, stamps DOA metadata, back-fills missing vulnerability descriptions from OpenCTI, applies RM projection (Pass 7), and publishes to `doa_rm` without running the full enrichment workflow |
+| `/process_proactive` | POST | Yes | UC3-SC4 router-only path: accepts an externally-enriched STIX bundle, stamps DOA metadata, back-fills missing vulnerability descriptions from OpenCTI, applies the RM projection, and publishes to `doa_rm` without running the full enrichment workflow |
 | `/process_opencti_alert` | POST | Yes | Fetch an OpenCTI incident by ID via GraphQL, force-enable OpenCTI enrichment, and run the full 21-stage workflow as a background task. Returns `task_id` immediately. |
 | `/process_opencti_alert_batch` | POST | Yes | Fetch up to `limit` recent OpenCTI incidents from the last `days_back` days and spawn a parallel background workflow task for each. Returns an array of `task_id`s. |
 | `/opencti/alerts` | GET | Yes | List recent alerts from OpenCTI (`limit`, `days_back` query params) |
@@ -494,7 +494,7 @@ Steps performed:
 5. Narrow broad UDP/TCP indicator patterns to privileged port range (`dst_port < 1024`)
 6. Truncate dangling `[…]` suffixes from CoA descriptions
 7. Optionally back-fill missing vulnerability descriptions from OpenCTI (`DOA_PROACTIVE_VAT_ENRICH=true`)
-8. Apply `project_bundle_for_rm` including Pass 7 chain completion
+8. Apply `project_bundle_for_rm`
 9. Suppress publication if report is labelled `watchlist-only`
 10. Publish RM-projected bundle to `doa_rm` queue
 
@@ -844,7 +844,7 @@ Alert Input (HTTP POST or RabbitMQ message)
     STIX 2.1 Bundle Generation (10-step pipeline)
     (collect → deduplicate → select → prune → compact → report)
             │
-            ├── RM Projection: Pass 7 chain completion
+            ├── RM Projection
             │   ├── scalar→array CWE/CPE promotion
             │   ├── CoA→mitigates→vulnerability synthesis
             │   ├── indicator→based-on→observed-data synthesis
@@ -904,7 +904,7 @@ app/
 │   └── auth.py                  # API key authentication middleware
 └── services/
     ├── siem.py                  # SCAR Collector client (auth, query, schema, sigma, polling)
-    ├── stix.py                  # STIX 2.1 bundle generation, RM/FA projection, Pass 7 chain completion
+    ├── stix.py                  # STIX 2.1 bundle generation, RM/FA projection
     ├── vuln_scanner.py          # VAT integration, deduplication, product-family grouping
     ├── opencti.py               # OpenCTI GraphQL client (read, publish, bidirectional, report fetch)
     ├── gnn.py                   # Correlation engine client (opencti/HTTP/RabbitMQ transport)
@@ -952,10 +952,6 @@ Full enrichment workflows (SIEM lookups + a single GNN correlation pass) can tak
 ### SCO spec_version Validation Errors
 
 STIX 2.1 Cyber Observable Objects (ipv4-addr, domain-name, file, software, etc.) must NOT carry `spec_version`. DOA strips this field during deduplication and canonicalization. If validation errors persist, check external bundle sources.
-
-### Pass 7 Chain Completion Skipped
-
-If `RM Pass 7 (chain completion) skipped` appears in logs, check the `stix.py` log output for the underlying exception. Pass 7 is wrapped in a single try/except that logs the error and continues — the bundle is still valid, it will just be missing the synthesised edges.
 
 ---
 
