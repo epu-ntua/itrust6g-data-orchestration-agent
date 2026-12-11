@@ -1,0 +1,21 @@
+# .dockerignore
+.git
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.swp
+*.bak
+*.tmp
+*.log
+.env
+.vscode/
+.idea/
+vector_db/
+Modelfile
+README.md
+# Not needed to run DOA: documentation, saved samples and the tests
+docs/
+tests/
+.pytest_cache/
+.claude/

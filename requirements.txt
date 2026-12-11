@@ -1,0 +1,27 @@
+# Core requirements
+fastapi>=0.103.1
+uvicorn>=0.23.2
+pydantic>=2.4.2
+python-dotenv>=1.0.0
+requests>=2.31.0
+redis>=4.5.1
+gunicorn>=21.2.0
+
+# Messaging
+pika>=1.3.2
+
+# LLM and LangGraph capabilities
+langchain-core>=0.2.20
+langgraph>=0.0.25
+langchain-ollama>=0.1.0
+# DOA_LLM_PROVIDER=openai: the OpenAI-compatible Chat Completions API (PDM router)
+langchain-openai>=1.0,<2
+
+# pytest is kept out of the image; to run the tests: pip install pytest
+
+# STIX generation
+stix2>=3.0.1
+
+# Training dependencies (optional)
+# For LLM fine-tuning capabilities, install: pip install -r requirements-training.txt
+# This includes: torch, transformers, datasets, peft, trl, llama-cpp-python, etc.
